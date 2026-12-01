@@ -1,6 +1,6 @@
 {
    "name": "k8sbake",
-   "version": "4.1.1",
+   "version": "4.1.2",
    "type": "module",
    "description": "Kubernetes Bake",
    "author": "Anumita Shenoy",
