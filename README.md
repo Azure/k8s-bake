@@ -130,24 +130,48 @@ jobs:
 
 # Development
 
-This repository enforces a **7-day dependency freshness ("bake") period**: newly
-published npm packages are not adopted until they have been available for at
-least 7 days, giving the ecosystem time to catch broken or malicious releases.
+This repository uses a **7-day dependency freshness ("bake") period**, giving
+the ecosystem time to catch broken or malicious releases:
 
-- **Dependabot** uses a 7-day `cooldown` and opens PRs on the 1st and 15th of
-  each month, grouping minor/patch updates into a single PR. Major updates are
-  still raised individually so they get their own review.
-- **`.npmrc`** sets `min-release-age=7` (days), which applies the same rule to
-  local `npm install`. This requires npm >= 11.10.0; the version bundled with
-  Node 24 (this action's runtime) satisfies that. On older npm the setting is
-  ignored, so Dependabot's `cooldown` remains the authoritative control.
+- **Dependabot** sets `cooldown.default-days: 7` for both npm and GitHub Actions
+  version updates, including major updates. It checks on the 1st and 15th of
+  each month, groups minor/patch updates, and raises major updates individually.
+  Dependabot security updates do not honor this cooldown and need explicit
+  maintainer review before adoption.
+- **npm** reads `min-release-age=7` (days) from `.npmrc` when resolving new
+  registry versions. Use a current Node 24 release and npm >= 11.10.0.
+  `package.json` declares this npm requirement through `devEngines`, which
+  supported npm clients check before installs and npm scripts. Older clients
+  that do not support `devEngines` must not be used; they may ignore the policy.
+  CI selects Node 24 and uses `npm ci` to install the reviewed lockfile.
 
-**Security exception:** to adopt an urgent patch that is less than 7 days old,
-install it once with the age check disabled:
+The npm age setting is a resolution filter, not an independent age audit of
+every entry already pinned in `package-lock.json`. Review dependency changes
+before merging, including transitive dependencies and security updates.
+
+For an urgent security fix inside the seven-day window, obtain maintainer
+approval and follow any registry's exception process. A local npm override
+does not bypass a registry-enforced quarantine.
+
+## Registry-independent lockfile
+
+`.npmrc` also sets `omit-lockfile-registry-resolved=true`, so registry packages
+are locked by version and integrity without recording registry-specific
+`resolved` URLs. Contributors continue to use their configured registry; no
+corporate feed or public registry override is committed here.
+
+To refresh an otherwise up-to-date lockfile without installing packages:
 
 ```sh
-npm install <pkg> --min-release-age=0
+npm install --package-lock-only
 ```
+
+Check that the diff removes only registry `resolved` URLs and retains existing
+versions and integrity hashes. Some registry proxies omit SHA-512 metadata and
+provide only SHA-1. Existing SHA-512 entries survive this refresh, but newly
+added or updated versions can receive SHA-1-only integrity entries. Review
+these changes; omitting URLs does not restore missing hashes. Do not delete
+the lockfile or remove integrity fields to resolve registry differences.
 
 # Contributing
 

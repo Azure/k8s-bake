@@ -1,4 +1,5 @@
 version: 2
+# Cooldowns apply to version updates, not Dependabot security updates.
 updates:
    - package-ecosystem: npm
      directory: /
@@ -15,7 +16,7 @@ updates:
               - minor
               - patch
    - package-ecosystem: github-actions
-     directory: .github/workflows
+     directory: /
      schedule:
         interval: cron
         cronjob: '0 8 1,15 * *'
