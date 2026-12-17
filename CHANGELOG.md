@@ -1,5 +1,41 @@
 # Changelog
 
+## [4.1.2] - 2026-12-01
+
+### Changed
+
+- #324 [Enforce dependency-age tooling and use registry-independent lockfiles](https://github.com/Azure/k8s-bake/pull/324)
+- #295 [Apply seven-day dependency cooldowns and verify signed commits](https://github.com/Azure/k8s-bake/pull/295)
+
+### Fixed
+
+- #315 [Enable stale issue and pull request cleanup after 74 inactive days](https://github.com/Azure/k8s-bake/pull/315)
+
+### Security
+
+- #299 [Pin GitHub Actions to full-length commit SHAs](https://github.com/Azure/k8s-bake/pull/299)
+
+### Maintenance
+
+- #322 [Update semver and grouped development dependencies](https://github.com/Azure/k8s-bake/pull/322)
+- #321 [Update grouped workflow dependencies](https://github.com/Azure/k8s-bake/pull/321)
+- #320 [Update grouped development dependencies](https://github.com/Azure/k8s-bake/pull/320)
+- #318 [Update grouped development dependencies](https://github.com/Azure/k8s-bake/pull/318)
+- #317 [Update undici from 6.29.0 to 6.29.1](https://github.com/Azure/k8s-bake/pull/317)
+- #313 [Update grouped workflow dependencies](https://github.com/Azure/k8s-bake/pull/313)
+- #311 [Upgrade Vitest to 5 and add Vite](https://github.com/Azure/k8s-bake/pull/311)
+- #310 [Update Node.js type definitions](https://github.com/Azure/k8s-bake/pull/310)
+- #309 [Update source-map-js from 1.2.1 to 1.2.2](https://github.com/Azure/k8s-bake/pull/309)
+- #308 [Update grouped workflow dependencies](https://github.com/Azure/k8s-bake/pull/308)
+- #307 [Update grouped development dependencies](https://github.com/Azure/k8s-bake/pull/307)
+- #306 [Update undici from 6.28.0 to 6.29.0](https://github.com/Azure/k8s-bake/pull/306)
+- #301 [Update grouped workflow dependencies](https://github.com/Azure/k8s-bake/pull/301)
+- #300 [Update grouped development dependencies](https://github.com/Azure/k8s-bake/pull/300)
+- #298 [Update grouped workflow dependencies](https://github.com/Azure/k8s-bake/pull/298)
+- #297 [Update grouped development dependencies](https://github.com/Azure/k8s-bake/pull/297)
+- #296 [Refresh action versions in README examples](https://github.com/Azure/k8s-bake/pull/296)
+- #294 [Update postcss from 8.5.19 to 8.5.26](https://github.com/Azure/k8s-bake/pull/294)
+
 ## [4.1.1] - 2026-08-06
 
 ### Fixed
