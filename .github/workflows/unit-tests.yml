@@ -25,3 +25,9 @@ jobs:
            run: npm run test-dependency-policy
          - name: Running L0 tests.
            run: npm test
+         - name: Install Helm for option-injection regression tests
+           uses: Azure/setup-helm@2c2de7d207e8c8faa1b2e11f21950dee9ff3a23a
+           with:
+              version: 'v3.16.2'
+         - name: Test real Helm option parsing
+           run: HELM_TEST_BINARY="$(command -v helm)" npm test -- src/helm-security.integration.test.ts

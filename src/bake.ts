@@ -56,6 +56,10 @@ abstract class RenderEngine {
 
 export class HelmRenderEngine extends RenderEngine {
    public bake = async (isSilent: boolean): Promise<any> => {
+      const releaseName = core.getInput('releaseName', {required: false})
+      if (releaseName?.startsWith('-')) {
+         throw new Error('releaseName must not begin with "-"')
+      }
       const helmPath = await getHelmPath()
       const chartPath = core.getInput('helmChart', {required: true})
 
@@ -96,7 +100,11 @@ export class HelmRenderEngine extends RenderEngine {
       }
 
       console.log('Creating the template argument string..')
-      const args = await this.getHelmTemplateArgs(chartPath, isV3OrNewer)
+      const args = await this.getHelmTemplateArgs(
+         chartPath,
+         isV3OrNewer,
+         releaseName
+      )
 
       console.log('Running helm template command..')
       const result = await utilities.execCommand(helmPath, args, options)
@@ -131,6 +139,7 @@ export class HelmRenderEngine extends RenderEngine {
       let args: string[] = []
       args.push('dependency')
       args.push('update')
+      args.push('--')
       args.push(chartPath)
 
       return args
@@ -138,9 +147,9 @@ export class HelmRenderEngine extends RenderEngine {
 
    private async getHelmTemplateArgs(
       chartPath: string,
-      isV3OrNewer: boolean
+      isV3OrNewer: boolean,
+      releaseName: string
    ): Promise<string[]> {
-      const releaseName = core.getInput('releaseName', {required: false})
       let args: string[] = []
       args.push('template')
       const templateArgs = await getTemplateArguments()
@@ -148,21 +157,12 @@ export class HelmRenderEngine extends RenderEngine {
 
       const namespace = core.getInput('namespace', {required: false})
       if (namespace) {
-         args.push('--namespace')
-         args.push(namespace)
+         args.push(`--namespace=${namespace}`)
       }
 
-      if (isV3OrNewer) {
-         if (releaseName) {
-            args.push(releaseName)
-         }
-      } else {
-         if (releaseName) {
-            args.push('--name')
-            args.push(releaseName)
-         }
+      if (!isV3OrNewer && releaseName) {
+         args.push(`--name=${releaseName}`)
       }
-      args.push(chartPath)
 
       const overrideFilesInput = core.getInput('overrideFiles', {
          required: false
@@ -190,6 +190,12 @@ export class HelmRenderEngine extends RenderEngine {
             })
          }
       }
+
+      // Helm parses options even after positional arguments. Keep every option
+      // (including overrides) before this boundary so names/paths stay data.
+      args.push('--')
+      if (isV3OrNewer && releaseName) args.push(releaseName)
+      args.push(chartPath)
       return args
    }
 
