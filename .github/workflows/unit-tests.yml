@@ -26,7 +26,7 @@ jobs:
          - name: Running L0 tests.
            run: npm test
          - name: Install Helm for option-injection regression tests
-           uses: Azure/setup-helm@2c2de7d207e8c8faa1b2e11f21950dee9ff3a23a
+           uses: Azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
            with:
               version: 'v3.16.2'
          - name: Test real Helm option parsing
