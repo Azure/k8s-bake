@@ -308,7 +308,7 @@ describe('Test all functions in run file', () => {
       expect(await new HelmRenderEngine().bake(true)).toBeUndefined()
       expect(utils.execCommand).toHaveBeenCalledWith(
          'pathToHelm',
-         ['dependency', 'update', 'pathToHelmChart'],
+         ['dependency', 'update', '--', 'pathToHelmChart'],
          {silent: true}
       )
       expect(utils.execCommand).toHaveBeenCalledWith(
@@ -362,7 +362,7 @@ describe('Test all functions in run file', () => {
       expect(await new HelmRenderEngine().bake(true)).toBeUndefined()
       expect(utils.execCommand).toHaveBeenCalledWith(
          'pathToHelm',
-         ['dependency', 'update', 'pathToHelmChart'],
+         ['dependency', 'update', '--', 'pathToHelmChart'],
          {silent: true}
       )
       expect(utils.execCommand).toHaveBeenCalledWith(
@@ -375,8 +375,8 @@ describe('Test all functions in run file', () => {
          [
             'template',
             'additionalArguments',
-            '--name',
-            'releaseName',
+            '--name=releaseName',
+            '--',
             'pathToHelmChart'
          ],
          {silent: true}
@@ -427,8 +427,8 @@ describe('Test all functions in run file', () => {
             'template',
             'additional',
             'Arguments',
-            '--name',
-            'releaseName',
+            '--name=releaseName',
+            '--',
             'pathToHelmChart'
          ],
          {silent: true}
@@ -475,7 +475,7 @@ describe('Test all functions in run file', () => {
       )
       expect(utils.execCommand).toHaveBeenCalledWith(
          'pathToHelm',
-         ['template', '--name', 'releaseName', 'pathToHelmChart'],
+         ['template', '--name=releaseName', '--', 'pathToHelmChart'],
          {silent: true}
       )
    })
@@ -530,7 +530,7 @@ describe('Test all functions in run file', () => {
             // v3+: template uses positional releaseName
             expect(utils.execCommand).toHaveBeenCalledWith(
                'pathToHelm',
-               ['template', 'releaseName', 'pathToHelmChart'],
+               ['template', '--', 'releaseName', 'pathToHelmChart'],
                {silent: true}
             )
          } else {
@@ -548,7 +548,7 @@ describe('Test all functions in run file', () => {
             // v2 or invalid: template uses --name flag
             expect(utils.execCommand).toHaveBeenCalledWith(
                'pathToHelm',
-               ['template', '--name', 'releaseName', 'pathToHelmChart'],
+               ['template', '--name=releaseName', '--', 'pathToHelmChart'],
                {silent: true}
             )
          }

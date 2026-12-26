@@ -9,6 +9,7 @@ import path from 'path'
 import fs from 'fs'
 import util from 'util'
 import {getHelmPath, NameValuePair} from './helm-util.js'
+import {findHelmArgumentSeparator} from './helm-arguments.js'
 import {getKubectlPath} from './kubectl-util.js'
 import {getKomposePath} from './kompose-util.js'
 
@@ -56,8 +57,17 @@ abstract class RenderEngine {
 
 export class HelmRenderEngine extends RenderEngine {
    public bake = async (isSilent: boolean): Promise<any> => {
+      const releaseName = core.getInput('releaseName', {required: false})
+      if (releaseName?.startsWith('-')) {
+         throw new Error('releaseName must not begin with "-"')
+      }
       const helmPath = await getHelmPath()
-      const chartPath = core.getInput('helmChart', {required: true})
+      const chartInput = core.getInput('helmChart', {required: true})
+      // A trailing option in arguments can consume the "--" boundary as its
+      // value. Keep flag-shaped chart paths unambiguous in that case too.
+      const chartPath = chartInput.startsWith('-')
+         ? path.resolve(chartInput)
+         : chartInput
 
       const options = {
          silent: isSilent
@@ -96,7 +106,12 @@ export class HelmRenderEngine extends RenderEngine {
       }
 
       console.log('Creating the template argument string..')
-      const args = await this.getHelmTemplateArgs(chartPath, isV3OrNewer)
+      const args = await this.getHelmTemplateArgs(
+         helmPath,
+         chartPath,
+         isV3OrNewer,
+         releaseName
+      )
 
       console.log('Running helm template command..')
       const result = await utilities.execCommand(helmPath, args, options)
@@ -131,38 +146,46 @@ export class HelmRenderEngine extends RenderEngine {
       let args: string[] = []
       args.push('dependency')
       args.push('update')
+      args.push('--')
       args.push(chartPath)
 
       return args
    }
 
    private async getHelmTemplateArgs(
+      helmPath: string,
       chartPath: string,
-      isV3OrNewer: boolean
+      isV3OrNewer: boolean,
+      releaseName: string
    ): Promise<string[]> {
-      const releaseName = core.getInput('releaseName', {required: false})
       let args: string[] = []
       args.push('template')
       const templateArgs = await getTemplateArguments()
-      args = args.concat(templateArgs)
+      let separatorIndex = templateArgs.indexOf('--')
+      if (separatorIndex > 0) {
+         const help = await utilities.execCommand(
+            helmPath,
+            ['template', '--help'],
+            {silent: true}
+         )
+         separatorIndex = findHelmArgumentSeparator(templateArgs, help.stdout)
+      }
+      const positionalArgs =
+         separatorIndex < 0 ? [] : templateArgs.slice(separatorIndex + 1)
+      args = args.concat(
+         separatorIndex < 0
+            ? templateArgs
+            : templateArgs.slice(0, separatorIndex)
+      )
 
       const namespace = core.getInput('namespace', {required: false})
       if (namespace) {
-         args.push('--namespace')
-         args.push(namespace)
+         args.push(`--namespace=${namespace}`)
       }
 
-      if (isV3OrNewer) {
-         if (releaseName) {
-            args.push(releaseName)
-         }
-      } else {
-         if (releaseName) {
-            args.push('--name')
-            args.push(releaseName)
-         }
+      if (!isV3OrNewer && releaseName) {
+         args.push(`--name=${releaseName}`)
       }
-      args.push(chartPath)
 
       const overrideFilesInput = core.getInput('overrideFiles', {
          required: false
@@ -190,6 +213,13 @@ export class HelmRenderEngine extends RenderEngine {
             })
          }
       }
+
+      // Coalesce a supplied separator with our boundary, placing generated
+      // options before it and preserving user operands after it.
+      args.push('--')
+      args.push(...positionalArgs)
+      if (isV3OrNewer && releaseName) args.push(releaseName)
+      args.push(chartPath)
       return args
    }
 
