@@ -163,12 +163,45 @@ data:
       }
    )
 
-   it('preserves post-separator arguments as operands', async () => {
-      inputs.arguments = `--\n--post-renderer=${renderer}`
-      await expect(new HelmRenderEngine().bake(true)).rejects.toThrow()
-      expect(fs.existsSync(marker)).toBe(false)
-      expect(core.setOutput).not.toHaveBeenCalled()
-   })
+   it.each(['--', '--ca-file\n--\n--'])(
+      'preserves post-separator arguments as operands after %s',
+      async (args) => {
+         fs.writeFileSync(path.join(directory, '--'), rootCertificates[0])
+         inputs.arguments = `${args}\n--post-renderer=${renderer}`
+         await expect(new HelmRenderEngine().bake(true)).rejects.toThrow()
+         expect(fs.existsSync(marker)).toBe(false)
+         expect(core.setOutput).not.toHaveBeenCalled()
+      }
+   )
+
+   it.each([
+      '--ca-file\n--\n--debug',
+      '--ca-file\n--\n--debug\n--',
+      '--ca-file=--\n--debug\n--',
+      '--ca-file\n--\n--dry-run\n--',
+      '--ca-file\n--\n--set\nmessage=from-arguments\n--',
+      '-n\n--\n--debug\n--',
+      '-n--\n--debug\n--'
+   ])(
+      'preserves a literal -- flag value with generated options: %s',
+      async (args) => {
+         fs.writeFileSync(path.join(directory, '--'), rootCertificates[0])
+         inputs.arguments = args
+
+         await new HelmRenderEngine().bake(true)
+
+         const output = vi
+            .mocked(core.setOutput)
+            .mock.calls.find(
+               ([name]) => name === 'manifestsBundle'
+            )![1] as string
+         const manifest = fs.readFileSync(output, 'utf8')
+         expect(manifest).toContain('name: safe-release')
+         expect(manifest).toContain('namespace: test-namespace')
+         expect(manifest).toContain('message: "from-override"')
+         expect(fs.existsSync(marker)).toBe(false)
+      }
+   )
 
    it('allows an explicitly configured post-renderer through arguments', async () => {
       // Positive control: proves that the executable works and that the

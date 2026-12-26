@@ -9,6 +9,7 @@ import path from 'path'
 import fs from 'fs'
 import util from 'util'
 import {getHelmPath, NameValuePair} from './helm-util.js'
+import {findHelmArgumentSeparator} from './helm-arguments.js'
 import {getKubectlPath} from './kubectl-util.js'
 import {getKomposePath} from './kompose-util.js'
 
@@ -106,6 +107,7 @@ export class HelmRenderEngine extends RenderEngine {
 
       console.log('Creating the template argument string..')
       const args = await this.getHelmTemplateArgs(
+         helmPath,
          chartPath,
          isV3OrNewer,
          releaseName
@@ -151,6 +153,7 @@ export class HelmRenderEngine extends RenderEngine {
    }
 
    private async getHelmTemplateArgs(
+      helmPath: string,
       chartPath: string,
       isV3OrNewer: boolean,
       releaseName: string
@@ -158,7 +161,15 @@ export class HelmRenderEngine extends RenderEngine {
       let args: string[] = []
       args.push('template')
       const templateArgs = await getTemplateArguments()
-      const separatorIndex = templateArgs.indexOf('--')
+      let separatorIndex = templateArgs.indexOf('--')
+      if (separatorIndex > 0) {
+         const help = await utilities.execCommand(
+            helmPath,
+            ['template', '--help'],
+            {silent: true}
+         )
+         separatorIndex = findHelmArgumentSeparator(templateArgs, help.stdout)
+      }
       const positionalArgs =
          separatorIndex < 0 ? [] : templateArgs.slice(separatorIndex + 1)
       args = args.concat(
