@@ -1,6 +1,7 @@
 import {vi} from 'vitest'
 import * as core from '@actions/core'
 import fs from 'fs'
+import path from 'path'
 import * as helmUtil from './helm-util.js'
 import * as utilities from './utilities.js'
 import {HelmRenderEngine} from './bake.js'
@@ -59,7 +60,7 @@ describe('Helm input option boundaries', () => {
          await new HelmRenderEngine().bake(true)
          expect(exec).toHaveBeenCalledWith(
             'helm',
-            ['dependency', 'update', '--', inputs.helmChart],
+            ['dependency', 'update', '--', path.resolve(inputs.helmChart)],
             {silent: true}
          )
          expect(exec).toHaveBeenCalledWith(
@@ -79,7 +80,45 @@ describe('Helm input option boundaries', () => {
                'replicas=2',
                '--',
                ...(version.startsWith('v2') ? [] : ['my-release']),
-               inputs.helmChart
+               path.resolve(inputs.helmChart)
+            ],
+            {silent: true}
+         )
+      }
+   )
+
+   it.each(['v2.17.0', 'v3.16.2', 'v4.1.0'])(
+      'coalesces a supplied separator without promoting operands to options for Helm %s',
+      async (version) => {
+         inputs.arguments = '--debug\n--\n--post-renderer=/tmp/renderer'
+         inputs.namespace = 'test-namespace'
+         inputs.overrideFiles = 'values.yaml'
+         inputs.overrides = 'replicas:2'
+         const exec = vi
+            .spyOn(utilities, 'execCommand')
+            .mockImplementation(async (_tool, args) => ({
+               code: 0,
+               stdout: args[0] === 'version' ? version : 'manifest',
+               stderr: ''
+            }))
+
+         await new HelmRenderEngine().bake(true)
+
+         expect(exec).toHaveBeenCalledWith(
+            'helm',
+            [
+               'template',
+               '--debug',
+               '--namespace=test-namespace',
+               ...(version.startsWith('v2') ? ['--name=my-release'] : []),
+               '-f',
+               'values.yaml',
+               '--set',
+               'replicas=2',
+               '--',
+               '--post-renderer=/tmp/renderer',
+               ...(version.startsWith('v2') ? [] : ['my-release']),
+               'chart'
             ],
             {silent: true}
          )

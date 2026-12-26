@@ -61,7 +61,12 @@ export class HelmRenderEngine extends RenderEngine {
          throw new Error('releaseName must not begin with "-"')
       }
       const helmPath = await getHelmPath()
-      const chartPath = core.getInput('helmChart', {required: true})
+      const chartInput = core.getInput('helmChart', {required: true})
+      // A trailing option in arguments can consume the "--" boundary as its
+      // value. Keep flag-shaped chart paths unambiguous in that case too.
+      const chartPath = chartInput.startsWith('-')
+         ? path.resolve(chartInput)
+         : chartInput
 
       const options = {
          silent: isSilent
@@ -153,7 +158,14 @@ export class HelmRenderEngine extends RenderEngine {
       let args: string[] = []
       args.push('template')
       const templateArgs = await getTemplateArguments()
-      args = args.concat(templateArgs)
+      const separatorIndex = templateArgs.indexOf('--')
+      const positionalArgs =
+         separatorIndex < 0 ? [] : templateArgs.slice(separatorIndex + 1)
+      args = args.concat(
+         separatorIndex < 0
+            ? templateArgs
+            : templateArgs.slice(0, separatorIndex)
+      )
 
       const namespace = core.getInput('namespace', {required: false})
       if (namespace) {
@@ -191,9 +203,10 @@ export class HelmRenderEngine extends RenderEngine {
          }
       }
 
-      // Helm parses options even after positional arguments. Keep every option
-      // (including overrides) before this boundary so names/paths stay data.
+      // Coalesce a supplied separator with our boundary, placing generated
+      // options before it and preserving user operands after it.
       args.push('--')
+      args.push(...positionalArgs)
       if (isV3OrNewer && releaseName) args.push(releaseName)
       args.push(chartPath)
       return args

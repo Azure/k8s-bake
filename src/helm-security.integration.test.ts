@@ -3,6 +3,7 @@ import * as core from '@actions/core'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import {rootCertificates} from 'node:tls'
 import {HelmRenderEngine} from './bake.js'
 import * as helmUtil from './helm-util.js'
 
@@ -15,9 +16,12 @@ describe.skipIf(!binary)('Helm post-renderer option injection', () => {
    let inputs: Record<string, string>
    let marker: string
    let renderer: string
+   let originalCwd: string
 
    beforeEach(() => {
       directory = fs.mkdtempSync(path.join(os.tmpdir(), 'bake-helm-security-'))
+      originalCwd = process.cwd()
+      process.chdir(directory)
       const chart = path.join(directory, 'chart')
       fs.mkdirSync(path.join(chart, 'templates'), {recursive: true})
       fs.writeFileSync(
@@ -64,10 +68,13 @@ data:
       vi.stubEnv('HELM_CONFIG_HOME', path.join(directory, 'config'))
       vi.stubEnv('HELM_DATA_HOME', path.join(directory, 'data'))
       vi.stubEnv('KUBECONFIG', path.join(directory, 'empty-kubeconfig'))
-      fs.writeFileSync(path.join(directory, 'empty-kubeconfig'), '')
+      fs.writeFileSync(path.join(directory, 'empty-kubeconfig'), '', {
+         mode: 0o600
+      })
    })
 
    afterEach(() => {
+      process.chdir(originalCwd)
       vi.restoreAllMocks()
       vi.unstubAllEnvs()
       fs.rmSync(directory, {recursive: true, force: true})
@@ -102,6 +109,62 @@ data:
 
    it('keeps a flag-shaped chart path from executing a post-renderer', async () => {
       inputs.helmChart = `--post-renderer=${renderer}`
+      await expect(new HelmRenderEngine().bake(true)).rejects.toThrow()
+      expect(fs.existsSync(marker)).toBe(false)
+      expect(core.setOutput).not.toHaveBeenCalled()
+   })
+
+   it.each(['safe-release', ''])(
+      'renders a dash-prefixed chart when a trailing flag consumes the separator (release: %s)',
+      async (releaseName) => {
+         const chart = inputs.helmChart
+         inputs = {
+            helmChart: `--post-renderer=${renderer}`,
+            releaseName,
+            arguments: '--ca-file'
+         }
+         // Both paths must be real charts: dependency update uses helmChart,
+         // while a vulnerable template invocation renders the release path.
+         fs.cpSync(chart, path.join(directory, inputs.helmChart), {
+            recursive: true
+         })
+         fs.cpSync(chart, path.join(directory, 'safe-release'), {
+            recursive: true
+         })
+         // Helm reads the consumed separator as a CA filename. Supply a valid
+         // certificate so an unrelated file error cannot mask the regression.
+         fs.writeFileSync(path.join(directory, '--'), rootCertificates[0])
+
+         await new HelmRenderEngine().bake(true)
+
+         expect(fs.existsSync(marker)).toBe(false)
+         expect(core.setOutput).toHaveBeenCalledWith(
+            'manifestsBundle',
+            expect.any(String)
+         )
+      }
+   )
+
+   it.each(['--', '--debug\n--'])(
+      'coalesces arguments %s with generated namespace and overrides',
+      async (args) => {
+         inputs.arguments = args
+         await new HelmRenderEngine().bake(true)
+         const output = vi
+            .mocked(core.setOutput)
+            .mock.calls.find(
+               ([name]) => name === 'manifestsBundle'
+            )![1] as string
+         const manifest = fs.readFileSync(output, 'utf8')
+         expect(manifest).toContain('name: safe-release')
+         expect(manifest).toContain('namespace: test-namespace')
+         expect(manifest).toContain('message: "from-override"')
+         expect(fs.existsSync(marker)).toBe(false)
+      }
+   )
+
+   it('preserves post-separator arguments as operands', async () => {
+      inputs.arguments = `--\n--post-renderer=${renderer}`
       await expect(new HelmRenderEngine().bake(true)).rejects.toThrow()
       expect(fs.existsSync(marker)).toBe(false)
       expect(core.setOutput).not.toHaveBeenCalled()
