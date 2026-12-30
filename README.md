@@ -10,17 +10,17 @@ Sets output variable 'manifestsBundle' which contains the location of the manife
 
 ```yaml
 - uses: azure/k8s-bake@v4
-   with:
-      renderEngine: 'helm'
-      helmChart: './aks-helloworld/'
-      arguments: |
-          --ca-file
-          ./ca-file/
-      overrideFiles: './aks-helloworld/values-override.yaml'
-      overrides: |
-          replicas:2
-      helm-version: '^3.0.0' # Use 'latest' to get the latest stable release (may include breaking changes across major versions)
-      silent: 'false'
+  with:
+     renderEngine: 'helm'
+     helmChart: './aks-helloworld/'
+     arguments: |
+         --ca-file
+         ./ca-file/
+     overrideFiles: './aks-helloworld/values-override.yaml'
+     overrides: |
+         replicas:2
+     helm-version: '^3.0.0' # Use 'latest' to get the latest stable release (may include breaking changes across major versions)
+     silent: 'false'
 ```
 
 #### Helm Version Selection
